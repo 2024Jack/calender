@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "日序 · 收藏日期",
+  "description": "对应 SQLite 第 2 版数据库的 favorite_days 表。每个本地日期最多一条，独立于日计划、日总结和周期记录。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["date", "active", "note"],
+  "properties": {
+    "date": {
+      "type": "string",
+      "format": "date",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+      "description": "设备本地日历日期，也是该表的主键。"
+    },
+    "active": {
+      "type": "integer",
+      "enum": [0, 1],
+      "default": 1,
+      "description": "1 表示已收藏。0 表示取消收藏，保留批注并隐藏日历标记和列表行。"
+    },
+    "note": {
+      "type": "string",
+      "default": "",
+      "description": "独立的收藏批注。支持空字符串和换行。"
+    }
+  },
+  "examples": [
+    { "date": "2026-12-25", "active": 1, "note": "生日" }
+  ]
+}

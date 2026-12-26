@@ -1,0 +1,130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "日程记录 · 第 1 版",
+  "description": "描述 SQLite 中一条记录解码后的对象。scope、startDate 和 mode 组成唯一键。空草稿只保留在界面中。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["scope", "startDate", "mode", "tasks", "text", "updatedAt"],
+  "properties": {
+    "scope": {
+      "type": "string",
+      "enum": ["day", "week", "month", "year"],
+      "description": "记录所属的时间维度。"
+    },
+    "startDate": {
+      "type": "string",
+      "format": "date",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+      "description": "当地日历日期。日取当天，周取周一，月取当月 1 日，年取 1 月 1 日。写入前还须验证日期有效性和周一起点。"
+    },
+    "mode": {
+      "type": "string",
+      "enum": ["plan", "review"],
+      "description": "plan 表示计划，review 表示总结。"
+    },
+    "tasks": {
+      "type": "array",
+      "description": "数组顺序即显示顺序。任务 ID 在同一条记录中唯一。日总结使用空数组。",
+      "items": { "$ref": "#/$defs/task" }
+    },
+    "text": {
+      "type": "string",
+      "description": "计划的备注或总结的正文。允许换行，未填写时使用空字符串。"
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$",
+      "description": "最后一次修改的 UTC 时间，精确到毫秒。与内容归属的本地日期分开保存。"
+    }
+  },
+  "anyOf": [
+    { "properties": { "tasks": { "minItems": 1 } } },
+    { "properties": { "text": { "pattern": "\\S" } } }
+  ],
+  "allOf": [
+    {
+      "if": { "properties": { "scope": { "const": "month" } } },
+      "then": { "properties": { "startDate": { "pattern": "-01$" } } }
+    },
+    {
+      "if": { "properties": { "scope": { "const": "year" } } },
+      "then": { "properties": { "startDate": { "pattern": "-01-01$" } } }
+    },
+    {
+      "if": {
+        "properties": {
+          "scope": { "const": "day" },
+          "mode": { "const": "review" }
+        }
+      },
+      "then": { "properties": { "tasks": { "maxItems": 0 } } }
+    }
+  ],
+  "$defs": {
+    "task": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "done"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$",
+          "description": "创建任务时分配的 UUID v4，编辑或勾选时保持不变。"
+        },
+        "title": { "type": "string", "pattern": "\\S" },
+        "done": { "type": "boolean" }
+      }
+    }
+  },
+  "examples": [
+    {
+      "scope": "day",
+      "startDate": "2026-12-25",
+      "mode": "plan",
+      "tasks": [
+        { "id": "88c01326-73d1-44cc-a30d-30be0d4c35c6", "title": "整理本周的设计稿", "done": true },
+        { "id": "a7ecb8f0-cc34-4086-bcab-ecdf74707eda", "title": "晚饭后散步", "done": false }
+      ],
+      "text": "出门记得带围巾。",
+      "updatedAt": "2026-12-25T08:15:00.000Z"
+    },
+    {
+      "scope": "day",
+      "startDate": "2026-12-25",
+      "mode": "review",
+      "tasks": [],
+      "text": "把设计稿按项目归档后，找文件快多了。下周继续保留周五下午的整理时间。",
+      "updatedAt": "2026-12-25T13:10:00.000Z"
+    },
+    {
+      "scope": "week",
+      "startDate": "2026-12-21",
+      "mode": "plan",
+      "tasks": [
+        { "id": "bbc03cc9-8fcf-4a56-83f0-9641678a8c1d", "title": "完成首页原型", "done": false }
+      ],
+      "text": "",
+      "updatedAt": "2026-12-21T01:48:00.000Z"
+    },
+    {
+      "scope": "month",
+      "startDate": "2026-12-01",
+      "mode": "review",
+      "tasks": [
+        { "id": "3edccc98-8958-4434-b152-b3bd94673d88", "title": "回顾本月完成的项目", "done": true }
+      ],
+      "text": "早上先做需要专注的工作，效果最好。",
+      "updatedAt": "2026-12-25T13:20:00.000Z"
+    },
+    {
+      "scope": "year",
+      "startDate": "2026-01-01",
+      "mode": "plan",
+      "tasks": [],
+      "text": "今年想养成每天散步的习惯。",
+      "updatedAt": "2026-01-01T02:00:00.000Z"
+    }
+  ]
+}

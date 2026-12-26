@@ -1,0 +1,46 @@
+{
+  "name": "rixu",
+  "version": "0.5.0",
+  "type": "module",
+  "main": "expo-router/entry",
+  "dependencies": {
+    "date-fns": "^4.1.0",
+    "expo": "~58.1.5",
+    "expo-constants": "~58.0.16",
+    "expo-crypto": "~58.0.9",
+    "expo-linking": "~58.0.18",
+    "expo-router": "~58.1.2",
+    "expo-sqlite": "~58.0.20",
+    "expo-status-bar": "~58.0.6",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-native": "0.88.2",
+    "react-native-gesture-handler": "~3.3.0",
+    "react-native-reanimated": "4.7.1",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-screens": "~4.31.0",
+    "react-native-svg": "15.16.0",
+    "react-native-web": "~0.21.4",
+    "react-native-worklets": "0.13.3"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "@types/react": "~19.3.0",
+    "eslint": "^9.39.5",
+    "eslint-config-expo": "~58.0.4",
+    "lunar-typescript": "1.8.8",
+    "typescript": "~6.0.3"
+  },
+  "scripts": {
+    "generate:lunar": "node scripts/generate-lunar.mjs",
+    "start": "expo start --go",
+    "android": "expo start --android",
+    "ios": "expo start --ios",
+    "web": "expo start --web",
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "lint": "eslint src tests",
+    "check": "npm run typecheck && npm run lint && npm test"
+  },
+  "private": true
+}
