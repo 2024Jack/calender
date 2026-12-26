@@ -37,6 +37,7 @@ export default function CalendarPage() {
         today={today}
         onMove={moveMonth}
         onLocate={locate}
+        onDaily={() => router.navigate('/daily')}
         onFavorites={() => router.navigate('/favorites')}
         onPeriod={() => router.navigate({
           pathname: '/period', params: periodParams(openPeriod(browsing ?? today, today)),

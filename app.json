@@ -1,9 +1,9 @@
 {
   "expo": {
-    "name": "日序",
+    "name": "dayfold",
     "slug": "rixu",
     "scheme": "rixu",
-    "version": "0.5.0",
+    "version": "0.6.1",
     "plugins": [
       ["expo-router", {
         "headers": {
@@ -11,7 +11,13 @@
           "Cross-Origin-Embedder-Policy": "credentialless"
         }
       }],
-      "expo-sqlite"
+      "expo-sqlite",
+      ["expo-splash-screen", {
+        "backgroundColor": "#FFFFFF",
+        "image": "./assets/android-icon-foreground.png",
+        "imageWidth": 184,
+        "resizeMode": "contain"
+      }]
     ],
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -21,11 +27,11 @@
     },
     "android": {
       "package": "com.rixu.dayplanner",
+      "versionCode": 3,
       "adaptiveIcon": {
-        "backgroundColor": "#FAFAF8",
+        "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
+        "monochromeImage": "./assets/android-icon-foreground.png"
       },
       "predictiveBackGestureEnabled": true,
       "softwareKeyboardLayoutMode": "resize"

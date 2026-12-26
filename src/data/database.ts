@@ -7,8 +7,8 @@ export interface Database {
 
 export async function initializeDatabase(db: Database) {
   const [info] = await db.getAllAsync<{ user_version: number }>('PRAGMA user_version');
-  if (info.user_version > 2) throw new Error('请用较新版本的日序打开此数据库');
-  if (info.user_version === 2) return;
+  if (info.user_version > 3) throw new Error('请用较新版本的 dayfold 打开此数据库');
+  if (info.user_version === 3) return;
   try {
     await db.execAsync(`
       BEGIN IMMEDIATE;
@@ -26,7 +26,12 @@ export async function initializeDatabase(db: Database) {
         active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0,1)),
         note TEXT NOT NULL DEFAULT ''
       ) WITHOUT ROWID;
-      PRAGMA user_version = 2;
+      CREATE TABLE IF NOT EXISTS daily_tasks (
+        id TEXT PRIMARY KEY NOT NULL,
+        title TEXT NOT NULL CHECK (length(trim(title)) > 0),
+        completed_on TEXT
+      );
+      PRAGMA user_version = 3;
       COMMIT;
     `);
   } catch (error) {

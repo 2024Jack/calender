@@ -81,9 +81,7 @@ export function TaskList({ tasks, update, accent = colors.plan }: Props) {
             disabled={!task.title.trim()}
             onPress={() => edit(task.id, { done: !task.done })}
             style={styles.checkTarget}>
-            <View style={[styles.check, { borderColor: accent }, task.done && { backgroundColor: accent }]}>
-              {task.done && <View style={styles.tick} />}
-            </View>
+            <TaskCheck done={task.done} accent={accent} />
           </Pressable>
           <TextInput
             ref={(input) => {
@@ -148,7 +146,15 @@ type RowProps = {
   onDelete: () => void;
 };
 
-function SwipeRow({ children, onOpen, onDelete }: RowProps) {
+export function TaskCheck({ done, accent = colors.plan }: { done: boolean; accent?: string }) {
+  return (
+    <View style={[styles.check, { borderColor: accent }, done && { backgroundColor: accent }]}>
+      {done && <View style={styles.tick} />}
+    </View>
+  );
+}
+
+export function SwipeRow({ children, onOpen, onDelete }: RowProps) {
   const ref = useRef<SwipeableMethods>(null);
   const [revealed, setRevealed] = useState(false);
   return (

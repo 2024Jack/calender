@@ -1,12 +1,52 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { dayKey } from '../src/domain/dates.ts';
+import { jumpParts, parseJump, stepJump } from '../src/domain/jump.ts';
 import {
-  describePeriod, movePeriod, openPeriod, parsePeriod, periodParams, periodTitle, scopes, selectPeriod,
+  describePeriod, jumpPeriod, movePeriod, openPeriod, parsePeriod, periodParams, periodTitle,
+  reference, scopes, selectPeriod,
 } from '../src/domain/periods.ts';
 
 const today = new Date(2026, 11, 25, 21, 40);
 const week = openPeriod(today, today);
+
+test('跳转六种视图清除旧偏移，保留模式，跳转后前后翻页以新时间为准', () => {
+  const targets = { week: '2020-12-28', month: '2021-01-01', year: '2021-01-01' };
+  for (const scope of scopes) {
+    for (const mode of ['plan', 'review'] as const) {
+      const prior = movePeriod(selectPeriod(week, scope, mode), -1);
+      const next = jumpPeriod(prior, new Date(2021, 0, 2));
+      assert.equal(next.mode, mode);
+      assert.equal(next.offset, 0);
+      assert.equal(next.scope, scope);
+      assert.equal(describePeriod(next).startDate, targets[scope]);
+      assert.deepEqual(parsePeriod(periodParams(next), today), next);
+      assert.deepEqual(movePeriod(movePeriod(next, 1), -1), next);
+    }
+  }
+  assert.deepEqual(jumpParts('week', reference(movePeriod(week, 1))), ['2026', '53']);
+});
+
+test('周次与日期互转处理跨年，拒绝不存在的第 53 周，切换年份时自动收至年末', () => {
+  const end = parseJump('week', ['2026', '53'])!;
+  assert.equal(dayKey(end), '2026-12-28');
+  assert.deepEqual(jumpParts('week', new Date(2027, 0, 3)), ['2026', '53']);
+  assert.deepEqual(jumpParts('week', stepJump('week', end, 1, 1)!), ['2027', '1']);
+  assert.deepEqual(jumpParts('week', stepJump('week', end, 0, 1)!), ['2027', '52']);
+  assert.equal(dayKey(parseJump('week', ['2025', '1'])!), '2024-12-30');
+  for (const invalid of ['0', '53', '54', '']) assert.equal(parseJump('week', ['2025', invalid]), null);
+});
+
+test('月份、年份可直接输入，日期保留闰年校验和四位年份边界', () => {
+  assert.equal(dayKey(parseJump('month', ['2024', '2'])!), '2024-02-01');
+  assert.equal(dayKey(parseJump('year', ['0001'])!), '0001-01-01');
+  assert.equal(parseJump('month', ['2024', '13']), null);
+  assert.equal(parseJump('year', ['0000']), null);
+  assert.equal(parseJump('year', ['202']), null);
+  assert.equal(parseJump('day', ['2025', '02', '29']), null);
+  assert.equal(dayKey(parseJump('day', ['2024', '2', '29'])!), '2024-02-29');
+  assert.equal(stepJump('year', parseJump('year', ['9999'])!, 0, 1), null);
+});
 
 test('本月打开本周，其他月份打开对应月度计划', () => {
   assert.equal(week.scope, 'week');

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "日序 · 收藏日期",
+  "title": "dayfold · 收藏日期",
   "description": "对应 SQLite 第 2 版数据库的 favorite_days 表。每个本地日期最多一条，独立于日计划、日总结和周期记录。",
   "type": "object",
   "additionalProperties": false,

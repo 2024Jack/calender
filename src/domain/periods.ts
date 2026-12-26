@@ -29,8 +29,13 @@ export function openPeriod(month: Date, today: Date): PeriodView {
 const advance = { week: addWeeks, month: addMonths, year: addYears };
 const starts = { week: startOfISOWeek, month: startOfMonth, year: startOfYear };
 
-function reference(view: PeriodView) {
+export function reference(view: PeriodView) {
   return advance[view.scope](view.anchor, view.offset);
+}
+
+export function jumpPeriod(view: PeriodView, date: Date): PeriodView {
+  const next = { ...view, anchor: startOfDay(date), offset: 0 };
+  return validPeriod(next) ? next : view;
 }
 
 export function selectPeriod(view: PeriodView, scope: PeriodScope, mode: Mode): PeriodView {

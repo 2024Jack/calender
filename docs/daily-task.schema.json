@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "每日清单事项",
+  "type": "object",
+  "required": ["id", "title", "completedOn"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "title": { "type": "string", "pattern": "\\S" },
+    "completedOn": {
+      "description": "最后勾选的本地日期，取消勾选后为 null。仅在与今天相同时视作完成。",
+      "type": ["string", "null"],
+      "format": "date"
+    }
+  }
+}

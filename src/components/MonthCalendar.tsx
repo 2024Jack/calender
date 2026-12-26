@@ -5,6 +5,7 @@ import { Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from
 import { GestureDetector } from 'react-native-gesture-handler';
 import { useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
 
 import { DateJump } from '@/components/DateJump';
 import { FavoriteIcon } from '@/components/FavoriteIcon';
@@ -22,15 +23,16 @@ type Props = {
   today: Date;
   onMove: (page: number) => void;
   onLocate: (date: Date | null) => void;
+  onDaily: () => void;
   onFavorites: () => void;
   onPeriod: () => void;
   onSelect: (date: Date) => void;
 };
 
-export function MonthCalendar({ month, target, today, onMove, onLocate, onFavorites, onPeriod, onSelect }: Props) {
+export function MonthCalendar({ month, target, today, onMove, onLocate, onDaily, onFavorites, onPeriod, onSelect }: Props) {
   const { width, height, fontScale } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const compact = (width - insets.left - insets.right) / fontScale < 355;
+  const compact = (width - insets.left - insets.right) / fontScale < 374;
   const short = height - insets.top - insets.bottom < 650;
   const [choosing, setChoosing] = useState(false);
   usePreventRemove(choosing, () => setChoosing(false));
@@ -65,9 +67,16 @@ export function MonthCalendar({ month, target, today, onMove, onLocate, onFavori
               style={[styles.heading, compact && styles.compactTitle]}>{title}</Text>
             <View style={styles.chevron} />
           </Pressable>
-          <View style={styles.actions}>
+          <View style={[styles.actions, compact && styles.tight]}>
+            <Pressable accessibilityRole="button" accessibilityLabel="每日清单" onPress={onDaily}
+              style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}>
+              <Svg width={24} height={24} viewBox="0 0 24 24">
+                <Path d="M2.8 6.3l1.9 1.9L8 4.6M11.5 6.5H21M2.8 12.3l1.9 1.9L8 10.6M11.5 12.5H21M4.7 18.5h.1M11.5 18.5H21"
+                  fill="none" stroke={colors.ink} strokeWidth={1.65} strokeLinecap="round" strokeLinejoin="round" />
+              </Svg>
+            </Pressable>
             <Pressable accessibilityRole="button" accessibilityLabel="收藏日期" onPress={onFavorites}
-              style={({ pressed }) => [styles.bookmark, pressed && styles.pressed]}>
+              style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}>
               <FavoriteIcon />
             </Pressable>
             <Pressable accessibilityRole="button" accessibilityLabel="回到今天" onPress={goToday}
@@ -86,7 +95,7 @@ export function MonthCalendar({ month, target, today, onMove, onLocate, onFavori
               }}
               onPointerCancel={() => { todayTouch.current = null; }}
               style={({ pressed }) => [styles.todayButton, pressed && styles.dim]}>
-              <Text style={styles.todayLabel} maxFontSizeMultiplier={1.25}>今天</Text>
+              <Text style={[styles.todayLabel, compact && styles.smallToday]} maxFontSizeMultiplier={1.25}>今天</Text>
             </Pressable>
           </View>
         </View>
@@ -154,7 +163,9 @@ const styles = StyleSheet.create({
     borderColor: colors.quiet, transform: [{ rotate: '45deg' }],
   },
   actions: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  bookmark: { width: layout.tapSize, height: layout.tapSize, justifyContent: 'center', alignItems: 'center' },
+  tight: { gap: 0 },
+  smallToday: { paddingHorizontal: 9 },
+  iconButton: { width: layout.tapSize, height: layout.tapSize, justifyContent: 'center', alignItems: 'center' },
   todayButton: { minHeight: layout.tapSize, justifyContent: 'center' },
   todayLabel: {
     fontSize: 14, color: colors.ink, borderWidth: 1, borderColor: colors.rule,

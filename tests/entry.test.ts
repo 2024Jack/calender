@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { initializeDatabase, type Database } from '../src/data/database.ts';
+import { deleteDailyTask, isDoneToday, readDailyTasks, saveDailyTask } from '../src/data/dailyTasks.ts';
 import { readEntries, readMarkers, writeEntry } from '../src/data/entries.ts';
 import { readFavorites, removeFavorite, toggleFavorite, writeFavoriteNote } from '../src/data/favorites.ts';
 import { emptyDrafts, toEntry, type EntryKey } from '../src/domain/entry.ts';
@@ -37,7 +38,7 @@ test('从版本 1 升级和再次打开数据库会保留已有记录、收藏�
       await initializeDatabase(old.db);
       await writeEntry(old.db, plan, summary);
       await writeEntry(old.db, { ...review, scope: 'month', startDate: '2026-12-01' }, summary);
-      await old.db.execAsync('DROP TABLE favorite_days; PRAGMA user_version = 1;');
+      await old.db.execAsync('DROP TABLE daily_tasks; DROP TABLE favorite_days; PRAGMA user_version = 1;');
       await initializeDatabase(old.db);
       assert.deepEqual(await readFavorites(old.db), []);
       await toggleFavorite(old.db, date);
@@ -46,12 +47,74 @@ test('从版本 1 升级和再次打开数据库会保留已有记录、收藏�
     const { db, close } = open(file);
     try {
       await initializeDatabase(db);
-      assert.equal((await db.getAllAsync<{ user_version: number }>('PRAGMA user_version'))[0].user_version, 2);
+      assert.equal((await db.getAllAsync<{ user_version: number }>('PRAGMA user_version'))[0].user_version, 3);
       assert.deepEqual((await readEntries(db, 'day', date)).plan, summary);
       assert.deepEqual((await readEntries(db, 'month', '2026-12-01')).review, summary);
       assert.deepEqual((await readFavorites(db)).map((item) => ({ ...item })), [{ date, note }]);
     } finally { close(); }
   } finally { temp.remove(); }
+});
+
+test('从版本 2 升级时保留计划与收藏，清单初始为空且不影响月历标记', async (t) => {
+  const { db, close } = open();
+  t.after(close);
+  await initializeDatabase(db);
+  await writeEntry(db, plan, summary);
+  await toggleFavorite(db, date);
+  await writeFavoriteNote(db, date, '生日');
+  await db.execAsync('DROP TABLE daily_tasks; PRAGMA user_version = 2;');
+  await initializeDatabase(db);
+  assert.deepEqual(await readDailyTasks(db), []);
+  await saveDailyTask(db, { id: 'a', title: '散步', completedOn: '2026-12-26' });
+  await initializeDatabase(db);
+  assert.equal((await readDailyTasks(db)).length, 1);
+  assert.deepEqual((await readEntries(db, 'day', date)).plan, summary);
+  assert.equal((await readFavorites(db))[0].note, '生日');
+  assert.deepEqual(await readMarkers(db, date, '2026-12-26'), { [date]: { plan: true, favorite: true } });
+});
+
+test('清单重启后保留顺序和当天勾选，跨零点或数天后仅完成状态重置', async () => {
+  const temp = mkdtempDisposableSync(join(tmpdir(), 'rixu-daily-'));
+  const file = join(temp.path, 'schedule.db');
+  const one = { id: 'z', title: '散步', completedOn: null };
+  const two = { id: 'a', title: '早起', completedOn: null };
+  try {
+    const first = open(file);
+    try {
+      await initializeDatabase(first.db);
+      await saveDailyTask(first.db, one);
+      await saveDailyTask(first.db, two);
+      await saveDailyTask(first.db, { ...one, completedOn: '2026-12-31' });
+    } finally { first.close(); }
+    const { db, close } = open(file);
+    try {
+      await initializeDatabase(db);
+      const tasks = await readDailyTasks(db);
+      assert.deepEqual(tasks.map((item) => item.title), ['散步', '早起']);
+      assert.deepEqual(tasks.map((item) => isDoneToday(item, '2026-12-31')), [true, false]);
+      for (const next of ['2027-01-01', '2027-01-04']) {
+        assert.deepEqual(tasks.map((item) => isDoneToday(item, next)), [false, false]);
+      }
+      await saveDailyTask(db, { ...one, completedOn: '2027-01-04' });
+      assert.equal(isDoneToday((await readDailyTasks(db))[0], '2027-01-04'), true);
+      await saveDailyTask(db, one);
+      assert.equal((await readDailyTasks(db))[0].completedOn, null);
+      await deleteDailyTask(db, 'z');
+      assert.deepEqual((await readDailyTasks(db)).map((item) => ({ ...item })), [two]);
+    } finally { close(); }
+  } finally { temp.remove(); }
+});
+
+test('清单拒绝空白内容、非法日期，勾选不会更改已有事项名称', async (t) => {
+  const { db, close } = open();
+  t.after(close);
+  await initializeDatabase(db);
+  const item = { id: 'a', title: '读书', completedOn: null };
+  await assert.rejects(saveDailyTask(db, { ...item, title: '  ' }));
+  await assert.rejects(saveDailyTask(db, { ...item, completedOn: '2026-02-29' }));
+  await saveDailyTask(db, item);
+  await saveDailyTask(db, { ...item, title: '意外修改', completedOn: date });
+  assert.equal((await readDailyTasks(db))[0].title, item.title);
 });
 
 test('收藏可以独立出现，也能和计划、总结共存，取消后恢复批注', async (t) => {

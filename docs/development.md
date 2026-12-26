@@ -1,4 +1,4 @@
-# 日序开发手册
+# dayfold 开发手册
 
 先按 [README](../README.md) 安装依赖。以下命令都在仓库根目录执行。建议使用 Node.js 24，以支持测试用到的内置 SQLite 和 TypeScript 执行方式。
 
@@ -66,7 +66,8 @@ REACT_NATIVE_PACKAGER_HOSTNAME=127.0.0.1 npm start -- --localhost --port 8082
 | [src/components/MonthGrid.tsx](../src/components/MonthGrid.tsx) | 复用每月日期格、农历、长按收藏及三种标记 |
 | [src/hooks/useMonthPager.ts](../src/hooks/useMonthPager.ts)、[monthMotion.ts](../src/domain/monthMotion.ts) | 安卓界面线程手势、按松手速度减速、回弹和浏览器滚轮 |
 | [src/domain/lunar.ts](../src/domain/lunar.ts)、[generate-lunar.mjs](../scripts/generate-lunar.mjs) | 本地农历查表、闰月及离线制表 |
-| [src/components/DateJump.tsx](../src/components/DateJump.tsx) | 日期输入、微调和有效性检查 |
+| [DateJump.tsx](../src/components/DateJump.tsx) 和 [jump.ts](../src/domain/jump.ts) | 按日期、ISO 周次、月份和年份跳转，预览目标时间范围 |
+| [每日清单](../src/app/daily.tsx) 和 [dailyTasks.ts](../src/data/dailyTasks.ts) | 添加和删除固定事项、按本地日期计算勾选状态 |
 | [src/app/favorites.tsx](../src/app/favorites.tsx)、[FavoriteIcon.tsx](../src/components/FavoriteIcon.tsx) | 书签入口、收藏列表与批注编辑 |
 | [src/data/favorites.ts](../src/data/favorites.ts) | 读写收藏状态和批注 |
 | [src/hooks/useSaveProtection.ts](../src/hooks/useSaveProtection.ts) | 编辑后返回或转入后台时提交改动 |
@@ -83,7 +84,11 @@ REACT_NATIVE_PACKAGER_HOSTNAME=127.0.0.1 npm start -- --localhost --port 8082
 | [src/app/period.tsx](../src/app/period.tsx) | 协调周期导航、保存和返回月历 |
 
 
-数据库结构在 [database.ts](../src/data/database.ts) 中维护。版本 2 在原有 `entries` 表之外增加了 `favorite_days`。日、周、月、年记录通过维度、起始日和模式区分。周一是每周的第一天，周号和周所属年份遵循 ISO 周。请在增加迁移时一并更新 [记录结构](./entry.schema.json)、[收藏结构](./favorite-day.schema.json)及迁移测试。
+数据库结构在 [database.ts](../src/data/database.ts) 中维护。版本 2 在原有 `entries` 表之外增加了 `favorite_days`。版本 3 新增 `daily_tasks`，保留旧记录。日、周、月、年记录通过维度、起始日和模式区分。周一是每周的第一天，周号和周所属年份遵循 ISO 周。请在增加迁移时一并更新 [记录结构](./entry.schema.json)、[收藏结构](./favorite-day.schema.json)、[清单结构](./daily-task.schema.json)及迁移测试。
+
+每日事项的 `completed_on` 存放上次勾选时手机的本地日期，取消勾选写入空值。页面在本地午夜或回到前台时更新今天的日期，不需要后台服务。改动完成状态不会重排事项，也不会改变月历标记。
+
+图标以 [折角字母 d](../assets/dayfold.svg) 为母版。修改 SVG 后执行 `npm run generate:icons` 重新生成普通图标、Android 透明前景和浏览器图标。Android 桌面图标与白底开屏共用透明前景。系统主题图标使用同一张图的透明度蒙版。数据库就绪且首屏完成布局后，应用立即关闭开屏，初始化失败则显示错误页。更换原生图标或启动配置后需重新构建 APK。
 
 ## 4. 验证工程
 
@@ -98,6 +103,9 @@ npx expo export --platform android
 
 ## 5. 在手机上逐项验证
 
+- 从安装好的 APK 冷启动，检查白底折角字母 d。无需点击，应用准备好后直接进入月历。启动快时标志可能一闪而过。
+- 在每日清单中连续添加两项，勾选一项。切换月历月份、退出再打开，当天的勾选不变。跨过本地零点后，两项都应保留且未勾选。左滑删除一项后重启，确认只剩另一项。
+- 在周度总结中输入文字，点时间跳转到 2026 年第 53 周，确认显示 2026 年 12 月 28 日至 2027 年 1 月 3 日。切到按日期选周，输入 2027 年 1 月 1 日，应定位到同一周。回到原周期，检查文字保留。分别测试月度和年度跳转并确认模式不变。
 - 启动后出现手机本地月份，周一在左侧，今天为深底白字。顶部避开状态栏，底部避开系统导航条。
 - 在日期区域上滑、下滑，应切换月份。水平滑动保持当前月份。进入其他月份后点「今天」，应回到当前月。
 - 从 12 月连续上滑两次，应进入次年 2 月。尝试短拖松手、翻到一半反向拖动，确认日期格不突然回到原位置。测试六行月历，查看农历和标记是否重叠。
@@ -117,7 +125,7 @@ npx expo export --platform android
 
 工程已包含 [eas.json](../eas.json) 的 `preview` 配置，指定输出 APK。下面使用 [Expo 的 EAS 云端构建服务](https://docs.expo.dev/build/setup/)，Windows 和 macOS 都能发起。它会把构建需要的工程文件上传给 Expo，可能占用账号构建额度。日程数据保存在使用 App 的设备里，应用运行无需自建服务器。这份工程没有绑定任何 Expo 账号。
 
-1. 在 [Expo](https://expo.dev/signup) 注册账号。确认 [app.json](../app.json) 中的应用名「日序」和 Android 包名 `com.rixu.dayplanner`。这是本项目选用的包名，未核查商店可用性。如希望自定义，请在第一次安装前改好。后续更新需要保持相同包名和签名。
+1. 在 [Expo](https://expo.dev/signup) 注册账号。确认 [app.json](../app.json) 中的应用名「dayfold」和 Android 包名 `com.rixu.dayplanner`。为兼容已安装版本和原有链接，保留原包名、Expo 项目标识和 `rixu` 链接协议。覆盖更新必须使用原签名。
 2. 在项目根目录完成依赖安装和第 4 节的检查。若使用解压的副本且电脑尚未安装 Git，先从 [Git 官网](https://git-scm.com/downloads) 安装。Windows PowerShell 如提示不允许执行脚本，可将下面每行的 `npx` 写成 `npx.cmd`。
 3. 运行以下命令并按提示登录。第二行应输出你自己的 Expo 用户名。
 
@@ -133,7 +141,7 @@ npx eas-cli@latest build --platform android --profile preview
 ```
 
 5. 终端会显示构建页面链接。等待构建完成后，在 Android 手机上打开该页面并下载 `.apk` 文件。确认下载的是自己的构建，再点文件安装。若系统要求允许当前来源安装，可在安装完成后撤回该权限。可参考 [Expo APK 构建和安装指南](https://docs.expo.dev/build-reference/apk/)。
-6. 安装后直接点「日序」图标启动。应用有自己的本地数据库，Expo Go 里的练习记录不会自动复制过去。用测试日期写计划、总结和收藏批注，等一秒再退出。关闭电脑开发服务，手机开启飞行模式，从最近任务划掉日序后重新启动，核对文字、勾选状态、日期标记与批注。
+6. 安装后直接点「dayfold」图标启动。应用有自己的本地数据库，Expo Go 里的练习记录不会自动复制过去。用测试日期写计划、总结和收藏批注，等一秒再退出。关闭电脑开发服务，手机开启飞行模式，从最近任务划掉 dayfold 后重新启动，核对文字、勾选状态、日期标记与批注。
 
 如需排错，先看 EAS 构建页面中第一个失败步骤。遇到签名冲突时请先确认包名和签名，卸载旧版可能清空本地日程。构建成功与安卓真机检查应分别核对，建议按第 5 节逐一确认手势、键盘、系统返回和安全区。
 
